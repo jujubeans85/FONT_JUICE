@@ -1,61 +1,47 @@
-# juice fonts
+# Juice Fonts · Voice Brush
 
-A mobile-first handwriting composer made from Adam's real captured glyphs. Type a message, render it locally, and export a PNG.
+[Open Voice Brush](https://jujubeans85.github.io/FONT_JUICE/) · [Classic composer](https://jujubeans85.github.io/FONT_JUICE/classic.html) · [A4 handwriting sheet](templates/FONT_JUICE_Handwriting_Template.pdf)
 
-## Open
+Voice Brush replaces the Juice Fonts front page. Shape lettering with a voice, send an animation or print the same piece at wall scale. Try **Load demo → Play → Compare** to see how the voice changes the letters.
 
-The canonical app is the repository root (`index.html`), including existing `?mask=7` links. `working.html` redirects to it while preserving the query and hash. Explicit birthday/NFC queries (`fish`, `id`, `slot`, `tag`, `nfc`) still open `mimi21/`. Other existing sub-apps are unchanged.
+## Studio
 
-The footer identifies `Build 2026-09-12-voice-transparent`. New users start with the orange chisel capture and Slightly untucked preset. Existing text and settings are retained; the Handwriting selector can switch between capture sets.
+1. Type up to 72 characters. Choose connected lettering, a silver alphabet or handwriting. **Interlock** controls the weave in connected styles.
+2. **Record** up to 20 seconds or **Import audio** up to 32 MB. Longer files use the first 20 seconds. Try 16-bit PCM WAV if a memo won’t open.
+3. **Voice effects** maps volume to weight, pitch to height, rhythm to spacing, pauses to gaps and emphasis to light and tilt. Timing is estimated. Open **Edit timing** beside the waveform to trim a lead-in or scrub to a word and tap its name to adjust its start.
+4. Inspect **Highlights** and, where available, **Joins**. **Save art** exports PNG or SVG with optional transparency. Photos and captured marks remain raster images inside SVGs.
 
-## Speech and transparent export
+The microphone requires permission and HTTPS or localhost. Optional **Use spoken words** dictation may send audio to the browser’s speech service. Leave it off for local recording. Imported audio shapes the lettering without transcribing it. Save a message before closing the page to keep the sound.
 
-**Speak to add text** appends finalized dictation to the message and renders automatically. Stop listening ends the session; typing or Clear cancels it and ignores late results. Browser SpeechRecognition (including the WebKit prefix) is optional. Unsupported browsers show keyboard-microphone guidance. Recognition may use the browser provider's online speech service and microphone permission; handwriting rendering and PNG export remain local. Native microphone behavior still needs a device check.
+## Sketches
 
-**Clear background** exports a PNG with actual alpha transparency, shown over a checkerboard in the app. Turn it off to use the Background colour. The choice is saved with existing settings. The app is named **juice fonts**; existing repository URLs and saved messages are preserved.
+- Add photos or scans up to 24 MB each. Crop a mark, adjust cleanup and assign it to A–Z or 0–9. For evenly spaced sheets, import an image and use **Sheet grid → Review full sheet**. Check labels and skip unwanted cells.
+- To keep an interlock like **LOV** intact, select **Joined letters**, type its 2–12 letters or digits and save the whole crop. The longest matching join wins. It travels as one mark through the animation and wall templates. Spaces keep adjacent words apart.
+- Keep several versions and select a favourite. **Use my letters** applies your crops. Orange chisel fills missing characters.
+- **Back up all** or **Back up this sheet** before switching devices or clearing browser data. If storage shows **Session only**, back up before closing. Keep the JSON private. It includes original photos and metadata. **Restore** merges versions and keeps current choices.
 
-## Orange chisel capture (10 September 2026)
+## Message
 
-The completed Capture 03 sheets supply 266 real glyphs across 67 characters. The fourth `9` and fourth backslash cells were empty; those characters use their three real samples. No synthetic replacements or duplicated samples are counted as additional variants.
+Add a recipient, sign-off and note. Preview before saving or sharing. **Include recording** embeds the current take. The visible crops and chosen background travel with the artwork.
 
-- `data/adam-hand-capture03.b28f4d48280e.js`: transparent glyph masks and per-sample baseline metrics.
-- `data/capture-03-extraction.json`: source hashes, cell mapping, pixel crops, and explicit blank-cell record.
-- `scripts/extract-capture-03.py`: deterministic orange-channel extraction from the supplied screenshots (Pillow, NumPy and SciPy).
+**Make card** creates a self-contained HTML animation for browsers with JavaScript enabled. **Make video** records MP4 or WebM where supported. Keep the tab open while it renders.
 
-The source pages and handwritten signatures remain in the user's original private uploads. The published bundle contains only the 266 character crops. The natural-writing page informs the intended style but is not published or converted into inferred glyphs.
+## Mural
 
-The new capture uses measured letter heights and punctuation baselines rather than making every crop the same height. Its native stroke weight is retained in all modes. The original set remains unchanged and selectable. Screenshot resolution limits enlargement quality; a marked-up original PDF would be a better future source for larger print work.
+Set either dimension in centimetres, including clear margins. Pick A4 or A3, orientation and overlap. Compare the tile map with **Colour reference**. Choose a combined trace or separate available layers for outer shape, colour edges, joins and highlights.
 
-## Single source of truth
+**Check scale first.** Print the guide at 100% with Fit disabled. Both bars must measure 100 mm. Test one tile before printing a large run. Raster traces are capped at 8,000 pixels per side and 10 megapixels per layer.
 
-- `index.html`: composer interface and explicit birthday-route forwarding.
-- `working.js`: mask conversion, layout, controls and PNG export.
-- `working.css`: shared composer styling.
-- `data/adam-hand-v1.b9cc17b0a0b3.js`: unchanged original 268 captured PNG variants, separated from legacy HTML and named by content hash.
-- `templates/FONT_JUICE_Handwriting_Template.pdf`: printable/annotatable A4 capture sheet (67 characters x 4 variants, plus an optional natural-writing page).
-- `templates/capture-03-manifest.json`: exact cell identities, glyph mapping and crop coordinates for future extraction. Coordinates are millimetres from the page's top-left.
-- `scripts/create-handwriting-template.py`: reproducible PDF generator; requires ReportLab and DejaVu Sans/Mono fonts.
+Start at R01 C01. Trim the dotted frames, align both crosses on each overlap and keep the same top-left origin for all layers. Trace only the art. Paint highlights last.
 
-Keep new completed handwriting sheets as a new raw batch. Extract and validate a separate versioned glyph bundle; do not overwrite the original capture set. The template does not automatically upload or import handwriting. No backend or external font service is used. This is a raster composer, not an installable TTF/OTF font.
+## Running and maintaining
 
-`legacy-index.html` and earlier handoff documents are historical references, not runtime dependencies. The canonical app does not register a service worker. `sw.js` is a retirement worker for previously installed copies, and the composer also unregisters old Font Juice workers and removes only their named caches.
+Run `python3 -m http.server 8000` from the repository root and open [localhost](http://localhost:8000/). GitHub Pages serves the root of `main`. Keep `.nojekyll` for static publishing. **Tools and help → Save offline app** saves a clean HTML copy without personal data.
 
-## Deploy
+- `index.html` and `brush/app.js` run Voice Brush. The `brush/` modules share the same lettering between playback, `brush/send.js` and `brush/wall.js`. `brush/sketch.js` manages local originals and crops.
+- [Classic](classic.html) retains handwriting controls, dictation and transparent PNG export in `working.js` and `working.css`. Both composers share six background slots.
+- `working.html` redirects to the root with query and fragment intact. `?mask=7` opens the composer. Explicit `fish`, `id`, `slot`, `tag` and `nfc` queries still forward to `mimi21/`. `sw.js` retires old installations. `legacy-index.html` is historical.
+- [Original captures](data/adam-hand-v1.b9cc17b0a0b3.js) contain 268 variants. [Orange chisel](data/adam-hand-capture03.b28f4d48280e.js) has 266 measured samples across 67 characters. The fourth 9 and backslash cells were blank. Keep future batches separate and full sheets private.
+- [Template generator](scripts/create-handwriting-template.py) · [Cell coordinates](templates/capture-03-manifest.json) · [Extraction script](scripts/extract-capture-03.py) · [Capture record](data/capture-03-extraction.json)
 
-GitHub Pages publishes the repository root from `main`. `.nojekyll` is required: this is plain HTML/JS, and Liquid parsing previously failed on literal fish-code examples in documentation, preventing updates from publishing.
-
-## iPhone / iPad
-
-Open the root URL in Safari. Type into **Type your text**. Use **Save / Share PNG**, or **Show PNG** and long-press the image. Use **Handwriting template** to print or mark up the capture sheet. Add the root page to the Home Screen through Safari's Share menu. Network access is needed to open/load the app; text rendering and export stay on the device.
-
-## Verification
-
-The regression suite checks both the 268 original masks and 266 new masks, dataset switching, retained blank cells, and measured punctuation. It runs the actual JavaScript renderer with a native canvas (no browser needed). It covers all 268 real variants, transparent black/white ink, opaque light/dark scans, deterministic seeds, three styles, colours, multiline and word wrapping, PNG encoding/decoding, stale-export prevention, oversized input, asset references and composer/NFC routing.
-
-With `@napi-rs/canvas` installed in the test environment:
-
-```sh
-node tests/composer.cjs
-```
-
-The PDF is rendered and visually checked after generation. Native Safari sharing and installed Home Screen behavior still require a device check; native-canvas checks do not certify those OS interactions.
+Run `node tests/voice-brush.cjs` for the studio, timing, joins and layer registration. With `@napi-rs/canvas` available, run `node tests/composer.cjs` for classic rendering, captures and routes. Verify microphone access, sharing, Home Screen behaviour and printer scale on target devices.

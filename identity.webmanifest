@@ -1,11 +1,11 @@
 {
-  "name": "Fonts",
-  "short_name": "Fonts",
+  "name": "Voice Brush \u00b7 Juice Fonts",
+  "short_name": "Voice Brush",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "theme_color": "#B8E348",
-  "background_color": "#B8E348",
+  "theme_color": "#0b0c10",
+  "background_color": "#0b0c10",
   "icons": [
     {
       "src": "identity/icon-192.png",
