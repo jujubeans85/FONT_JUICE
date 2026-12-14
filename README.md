@@ -1,8 +1,19 @@
 # Juice Fonts · Voice Brush
 
-[Open Voice Brush](https://jujubeans85.github.io/FONT_JUICE/) · [Classic composer](https://jujubeans85.github.io/FONT_JUICE/classic.html) · [A4 handwriting sheet](templates/FONT_JUICE_Handwriting_Template.pdf)
+[Open Voice Brush](https://jujubeans85.github.io/FONT_JUICE/) · [Music](https://jujubeans85.github.io/FONT_JUICE/?v=music1#music) · [Classic composer](https://jujubeans85.github.io/FONT_JUICE/classic.html) · [A4 handwriting sheet](templates/FONT_JUICE_Handwriting_Template.pdf)
 
 Voice Brush replaces the Juice Fonts front page. Shape lettering with a voice, send an animation or print the same piece at wall scale. Try **Load demo → Play → Compare** to see how the voice changes the letters.
+
+## Music
+
+Open **Music** and tap the picture or the play button to hear Afterglow, a 34-second demo synthesised locally. **Choose a track** accepts audio files your browser can decode, between 1 second and 10 minutes and up to 80 MB. MP3 and PCM WAV are good starting points. Large files require more device memory. The browser holds the song until you reload or replace it. No music upload or speech service is used in this workspace.
+
+- **Notes** draws a ring of estimated pitches. **Weave** overlaps up to seven recent notes. **Title** starts with the filename and lets you edit the words. Choose any studio lettering style, including My sketches.
+- The arrows pause at neighbouring marks. Tap the image to play or pause. **Save art** saves the visible composition, normally at 3000 × 3000 pixels. The first frame previews the completed circle.
+- **Use this passage in Studio** takes up to 12 seconds starting at the playhead, moving the start back if needed near the end. It copies note letters A–G (omitting sharps) or your title to the composer. It replaces the current Studio take with the new excerpt. Undo restores the previous one. Message and Mural use that editable phrase. Save the circular artwork directly in Music.
+- The analyser measures 32 bands and an estimated pitch 25 times per second. It looks for a regular 880 Hz pulse, otherwise it spaces marks across the song and nudges them towards musical attacks. The lettering is an interpretation. Polyphonic music can suggest several pitches at once.
+
+Run `node tests/music.cjs` to check the demo, note timing, pulse detection, silence and cancellation. The four music scripts and stylesheet in `brush/` also ship with the portable export.
 
 ## Studio
 

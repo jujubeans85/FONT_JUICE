@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0c10">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="Draw with your voice, animate your handwriting and take a design from screen to wall.">
+<meta name="description" content="Draw with your voice or a song, animate your handwriting and take a design from screen to wall.">
 <title>Voice Brush · Juice Fonts</title>
 <script>
     // Existing birthday/NFC links keep their destination. mask=7 is a composer link.
@@ -41,7 +41,12 @@
 <script defer src="brush/wall.js?v=2"></script>
 <script defer src="brush/send.js?v=2"></script>
 <script defer src="brush/portable.js?v=2"></script>
-<script defer src="brush/app.js?v=2"></script>
+<script defer src="brush/music-analysis.js?v=music1"></script>
+<script defer src="brush/music-demo.js?v=music1"></script>
+<script defer src="brush/music-art.js?v=music1"></script>
+<script defer src="brush/music.js?v=music1"></script>
+<script defer src="brush/app.js?v=music1"></script>
+<link rel="stylesheet" href="brush/music.css?v=music1">
 </head>
 <body>
 <header class="top">
@@ -49,6 +54,7 @@
  <a class="brand" href="#studio" aria-label="Voice Brush studio"><svg viewBox="0 0 44 36" stroke="currentColor" fill="none" stroke-width="4" stroke-linecap="round"><path d="M3 19v2M9 13v13M15 6v25M21 12v10M27 3v29M33 10v16M39 14v5"/></svg><span>Voice Brush</span></a>
  <nav class="vb-nav" aria-label="Workspaces">
   <button data-tab="studio" aria-pressed="true"><svg><use href="#i-play"/></svg>Studio</button>
+  <button data-tab="music"><svg viewBox="0 0 24 24"><path d="M9 16V5l12-2v13M9 9l12-2M9 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM21 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z"/></svg>Music</button>
   <button data-tab="sketch"><svg><use href="#i-pen"/></svg>Sketches</button>
   <button data-tab="message"><svg><use href="#i-send"/></svg>Message</button>
   <button data-tab="wall"><svg><use href="#i-wall"/></svg>Mural</button>
@@ -87,7 +93,7 @@
   <div class="takeactions"><button id="record" aria-pressed="false"><svg><use href="#i-mic"/></svg><span>Record</span></button><button id="import"><svg><use href="#i-upload"/></svg>Import audio</button><input type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac" id="file" hidden></div>
   <div class="flex spread optionsline"><label><input id="dictate" type="checkbox">Use spoken words</label><button id="clear-audio" class="vb-quiet">Clear audio</button></div>
   <p id="privacy" class="help" hidden>Dictation may send voice to your browser’s speech service. Leave it off for local capture.</p>
-  <p id="status" role="status">Record up to 20 seconds or use a memo to shape the text.</p>
+  <p id="status" role="status">Record up to 20 seconds. Use Music for a full track.</p>
   <div class="flex spread cap style-heading"><label for="font-choice" class="micro">Lettering</label><button class="vb-quiet accent" id="browse">All styles <svg><use href="#i-next"/></svg></button></div>
   <div id="font-strip" class="fonttiles"></div>
   <div class="fontline">
@@ -110,6 +116,48 @@
     <div class="flex backtools"><select id="backgroundFit" aria-label="Image fit"><option value="cover">Fill</option><option value="contain">Fit</option></select><label>Dim<input id="backgroundWash" type="range" min="0" max="100" value="25"></label></div>
     <div class="flex"><button id="backgroundAdd">Add or replace</button><button id="backgroundRemove">Clear slot</button></div><input id="backgroundFile" type="file" accept="image/*" hidden><p id="backgroundStatus" class="help">These six slots also work in the classic composer.</p>
   </details>
+ </section>
+ <section id="music-panel" aria-label="Music to letter art" hidden>
+  <div id="mu-stage">
+   <div id="mu-picture">
+    <canvas id="mu-art" width="1080" height="1080" role="img" aria-label="Handwritten note circle" hidden></canvas>
+    <div id="mu-wait" aria-live="polite">Preparing your music…</div>
+    <button id="mu-expand" class="vb-quiet" aria-label="Expand music artwork" aria-pressed="false"><svg><use href="#i-expand"/></svg></button>
+   </div>
+   <div id="mu-bar">
+    <div class="flex spread"><strong id="mu-name">Music</strong><output id="mu-count"></output></div>
+    <div class="flex">
+     <button id="mu-prev" title="Previous mark" aria-label="Previous mark"><svg viewBox="0 0 24 24"><path d="M5 5v14m14 0L8 12l11-7z"/></svg></button>
+     <audio controls id="mu-audio" preload="auto" playsinline aria-label="Music playback"></audio>
+     <button id="mu-next" title="Next mark" aria-label="Next mark"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l11 7-11 7z"/></svg></button>
+    </div>
+   </div>
+  </div>
+  <div class="vb-box" id="mu-settings">
+   <div class="flex spread"><h2>Music</h2><button class="vb-quiet accent" id="mu-demo">Load demo</button></div>
+   <button id="mu-import" class="vb-cta"><svg><use href="#i-upload"/></svg>Choose a track</button>
+   <input type="file" id="mu-file" accept="audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg" hidden>
+   <p id="mu-status" class="help" role="status">Choose audio to draw with pitch and rhythm.</p>
+   <p class="help">Up to 10 minutes · 80 MB. Music stays on this device. No speech recognition.</p>
+   <div class="mu-group">
+    <span class="micro">Composition</span>
+    <div class="seg" role="group" aria-label="Music composition">
+     <button data-music="notes" aria-pressed="true">Notes</button>
+     <button data-music="weave" aria-pressed="false">Weave</button>
+     <button data-music="song" aria-pressed="false">Title</button>
+    </div>
+    <input type="text" id="mu-title" placeholder="Add a title" maxlength="72" aria-label="Track lettering" hidden>
+    <label for="mu-font" class="micro">Lettering</label>
+    <select id="mu-font"></select>
+    <p id="mu-hint" class="help"></p>
+   </div>
+   <div class="mu-group">
+    <div class="flex spread"><span class="micro">Playhead</span><output id="mu-note"></output></div>
+    <button id="mu-play" class="mu-play"><svg><use href="#i-play"/></svg><span>Play music</span></button>
+    <button id="mu-studio">Use this passage in Studio <svg><use href="#i-next"/></svg></button>
+    <p class="help">Transfer the note letters and up to 12 seconds of sound. In Title mode, transfer your words instead. Undo in Studio restores the previous take.</p>
+   </div>
+  </div>
  </section>
  <section class="vb-box panel" id="sketch-panel" hidden><div class="sketch" id="sk-lab">
   <div class="sk-bar sk-intro">

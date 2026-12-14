@@ -106,6 +106,7 @@ function controls(){
  const stop=busy(),invalid=!frame||stop;
  for(const el of [...tabs,$('demo'),$('import'),dictate,$('reset-time'),$('undo'),$('more')])el.disabled=stop;
  for(const el of [slider,play,$('save'),$('timing')])el.disabled=invalid;
+ if(page==='music')$('save').disabled=!Music.canSave();
  $('undo').hidden=!previous||stop;
  $('clear-audio').disabled=stop||!(take||previous?.take);
  $('erase').disabled=stop||!field.value;
@@ -178,8 +179,12 @@ async function render(){
 }
 function changePage(next){
  if(busy())return;
+ if(page==='music'&&next!=='music')Music.leave();
+ document.body.classList.toggle('in-music',next==='music');
+ if(location.hash==='#music'||next==='music')try{history.replaceState(null,'',next==='music'?'#music':'#'+next)}catch{}
  $('toast').hidden=true;pause();page=next;zoom(false);$('desk').dataset.page=page;
  tabs.forEach(b=>{pressed(b,b.dataset.tab===page);$(b.dataset.tab+'-panel').hidden=b.dataset.tab!==page});
+ if(page==='music')Music.enter(api);
  if(page==='wall'&&!wallStarted){wallStarted=true;Wall.init(api)}
  else refresh();
  window.scrollTo(0,0);meter();
@@ -194,6 +199,13 @@ const api={
  text:()=>frame?.text||'',font:()=>frame?.font||'',
  svg:(layer,clear)=>frame?.draw(layer,clear)||'',snapshot:()=>frame&&({text:frame.text,font:frame.font,
   svg:frame.svg,timings:frame.timings,duration:frame.duration,audio:frame.audio}),
+ musicReady:controls,
+ musicTake(text,style,clip){
+  if(busy())return;
+  const part=pack(clip,'Music passage');
+  remember();field.value=text;font.value=style;view='art';
+  put(part);changePage('studio');status('Music passage ready. Undo restores your previous take.');
+ },
  notify,download,pause,play:()=>play.click(),useFont:()=>pick('mine'),
  changed:()=>{if(font.value==='mine')queue()}
 };
@@ -493,7 +505,7 @@ async function exportArt(){
   $('save-note').textContent='Long edge 3,000 px. Hold the image to copy it.';
  }catch{if(id===revision)$('save-note').textContent='PNG unavailable in this viewer. The SVG is ready.'}
 }
-$('save').onclick=()=>{pause();dialog.showModal();exportArt()};
+$('save').onclick=()=>{if(page==='music')return Music.save();pause();dialog.showModal();exportArt()};
 $('transparent').onchange=exportArt;
 dialog.onclose=()=>{revision++;release();$('proof').removeAttribute('src')};
 try{
@@ -502,6 +514,8 @@ try{
  Sketch.init(api).catch(e=>notify('Sketchbook could not load. '+e.message));
  for(const k of Ink.styles)tile($('font-strip'),k.id,false);
  restore();
+ if(location.hash==='#music')changePage('music');
+ window.addEventListener('hashchange',()=>{if(location.hash==='#music'||page==='music')changePage(location.hash==='#music'?'music':'studio')});
  if(typeof Portable!=='undefined')Portable.init(download);else $('portable').disabled=true;
  JuiceBackgrounds.attach({onChange(){back=null;queue()}}).then(handle=>{
   bg=handle;if($('backgroundSlot').value!=='-1')queue();
