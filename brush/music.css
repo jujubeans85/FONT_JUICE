@@ -18,7 +18,6 @@
 #mu-settings .help{line-height:1.45;font-size:13px;margin:0}
 #mu-settings .seg button{flex:1;font-size:14px;min-height:41px}
 #mu-settings .seg{margin-bottom:6px}
-#mu-title{width:100%;background:#0e0f15;border:1px solid #383b45;border-radius:10px;min-height:46px;font-size:16px;padding:0 11px;margin-bottom:6px}
 #mu-settings select{width:100%}
 #mu-note{font-size:18px;color:#ffdd96;font-weight:620}
 #mu-play{background:#183734;color:#a4fff3;border-color:#29534c}
@@ -34,3 +33,9 @@ body.mu-zoom{overflow:hidden}
 @media(max-width:590px){.vb-nav button svg{display:none}.vb-nav button{padding-inline:3px;font-size:13px;gap:0}
 #mu-bar{padding:9px 8px}#mu-bar .flex{gap:5px}#mu-count{font-size:12px}#mu-prev,#mu-next{width:39px}#mu-name{font-size:14px}}
 @media(max-width:365px){.vb-nav button{padding-inline:2px;font-size:11.7px}.vb-nav{gap:1px}.vb-nav button{flex:1 0 auto}}
+#mu-title{padding:10px 12px;margin:0;font-size:16px;line-height:1.4;max-height:240px;font-weight:500}
+#mu-clip{border-color:#536340;background:#232c1e;color:#daff89;min-height:48px;font-size:15px}
+.mu-transfers{display:grid;gap:7px;grid-template-columns:minmax(0,1.32fr) minmax(0,1fr)}
+.mu-transfers button{padding:6px 5px;white-space:normal;line-height:1.3;font-size:13px}
+#mu-settings .mu-group label:not(:first-child){margin-top:4px}
+@media(max-width:365px){.mu-transfers{grid-template-columns:1fr}}

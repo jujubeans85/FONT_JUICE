@@ -30,23 +30,27 @@
 <script defer src="composition.js?v=2"></script>
 <script defer src="backgrounds.js?v=2"></script>
 <script defer src="brush/silver.js?v=2"></script>
-<script defer src="brush/ink.js?v=2"></script>
+<script defer src="brush/ink.js?v=film2"></script>
 <script defer src="brush/phrases.js?v=2"></script>
-<script defer src="brush/sound.js?v=2"></script>
+<script defer src="brush/sound.js?v=film2"></script>
 <script defer src="brush/sample.js?v=2"></script>
-<script defer src="brush/recorder.js?v=2"></script>
+<script defer src="brush/recorder.js?v=film2"></script>
 <script defer src="brush/hand.js?v=2"></script>
-<script defer src="brush/motion.js?v=2"></script>
+<script defer src="brush/motion.js?v=film2"></script>
 <script defer src="brush/sketch.js?v=2"></script>
 <script defer src="brush/wall.js?v=2"></script>
-<script defer src="brush/send.js?v=2"></script>
-<script defer src="brush/portable.js?v=2"></script>
-<script defer src="brush/music-analysis.js?v=music1"></script>
-<script defer src="brush/music-demo.js?v=music1"></script>
-<script defer src="brush/music-art.js?v=music1"></script>
-<script defer src="brush/music.js?v=music1"></script>
-<script defer src="brush/app.js?v=music1"></script>
-<link rel="stylesheet" href="brush/music.css?v=music1">
+<script defer src="brush/send.js?v=film2"></script>
+<script defer src="brush/portable.js?v=film2"></script>
+<link rel="stylesheet" href="brush/lyrics.css?v=film2">
+<script defer src="brush/captions.js?v=film2"></script>
+<script defer src="brush/clip.js?v=film2"></script>
+<script defer src="brush/playback.js?v=film2"></script>
+<script defer src="brush/music-analysis.js?v=film2"></script>
+<script defer src="brush/music-demo.js?v=film2"></script>
+<script defer src="brush/music-art.js?v=film2"></script>
+<script defer src="brush/music.js?v=film2"></script>
+<script defer src="brush/app.js?v=film2"></script>
+<link rel="stylesheet" href="brush/music.css?v=film2">
 </head>
 <body>
 <header class="top">
@@ -70,7 +74,7 @@
   <div class="poster-head"><span class="micro" id="poster-title">Crossfire</span>
   <button class="vb-quiet" id="remix"><svg><use href="#i-mix"/></svg>Remix</button>
   <button class="vb-quiet" id="expand" aria-label="Expand artwork" aria-pressed="false"><svg><use href="#i-expand"/></svg></button></div>
-  <div id="boards"><div id="plain" hidden><span>Original</span><img id="base" alt="Without voice effects"></div><div id="work"><span id="withvoice" hidden>Voice</span><div id="art"></div></div></div>
+  <div id="boards"><div id="plain" hidden><span>Original</span><img id="base" alt="Without voice effects"></div><div id="work"><span id="withvoice" hidden>Voice</span><div id="assembly"><canvas aria-hidden="true" width="1" height="1" id="sound-stage" hidden></canvas><div id="matte" hidden></div><div id="art"></div></div><div id="subline" hidden dir="auto"></div></div></div>
   <div class="poster-foot"><div class="seg" id="viewgroup" role="group" aria-label="Artwork layers"><button data-view="art" aria-pressed="true">Artwork</button><button data-view="joins">Joins</button><button data-view="light">Highlights</button></div>
   <button class="vb-quiet" id="compare" aria-pressed="false"><svg><use href="#i-compare"/></svg><span>Compare</span></button></div>
  </div>
@@ -79,21 +83,40 @@
  <div class="track"><div class="flex spread"><strong id="source">Voice</strong><time id="clock"></time></div><div class="seekbox"><canvas id="wave"></canvas><div id="needle"></div><input type="range" id="seek" min="0" max="10" step=".001" value="0" aria-label="Scrub through animation"></div></div>
  <div class="player-tools"><button class="vb-quiet" id="loop" aria-label="Loop animation" aria-pressed="false"><svg><use href="#i-repeat"/></svg></button><button class="vb-quiet" id="timing" title="Edit timing" aria-label="Edit timing" aria-pressed="false"><svg><use href="#i-time"/></svg></button></div>
  </div>
+ <div id="motionbar">
+  <label class="flex" for="motion"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 7h5M2 12h3M2 17h5M10 4l12 8-12 8z"/></svg>Animation</label>
+  <select id="motion"></select>
+  <button id="save-clip"><svg><use href="#i-send"/></svg>Save / share clip</button>
+ </div>
+ <div id="cc-nav" class="flex" hidden>
+  <button id="cc-prev" aria-label="Previous subtitle">‹</button><select id="cc-list" aria-label="Jump to subtitle"></select><button id="cc-next" aria-label="Next subtitle">›</button>
+  <button id="cc-edit" class="vb-quiet accent">Timing</button>
+ </div>
  <div id="timingpanel" class="vb-box" hidden>
  <div class="flex spread"><h2>Timing</h2><button id="reset-time" class="vb-quiet">Reset timing</button></div>
  <div class="time-inputs"><label>Start, s<input id="cut-in" type="number" step=".01" min="0"></label><label>End, s<input id="cut-out" type="number" step=".01"></label><button id="trim">Trim take</button></div>
+ <div id="cc-timing">
+  <div class="flex spread"><strong id="cc-name">Subtitle</strong><button class="vb-quiet accent" id="cc-srt">Save SRT</button></div>
+  <div class="time-inputs"><label>Line in, s<input id="cc-in" type="number" min="0" step=".01"></label><label>Line out, s<input id="cc-out" type="number" min="0" step=".01"></label><button id="cc-set">Apply</button></div>
+  <div class="flex"><button id="cc-mark">Start here</button><button id="cc-finish">End here</button><button id="cc-auto" class="vb-quiet">Auto time</button></div>
+ </div>
  <p class="help" id="timinghelp">Scrub to the start of a word, then tap its name. You can adjust the seconds directly.</p>
  <div id="cues"></div>
  </div>
  </section>
  <section class="vb-box panel" id="studio-panel">
-  <div class="flex spread cap"><label class="micro" for="phrase">Your words</label><button id="undo" class="vb-quiet" hidden>Undo</button><button class="vb-quiet" id="erase">Clear</button></div>
-  <textarea id="phrase" rows="2" placeholder="Type a phrase…" autocapitalize="sentences" spellcheck="false" autocorrect="off" aria-describedby="limit">JUICE J</textarea>
-  <div class="flex spread help"><span id="limit">Up to 72 characters</span><output id="count">7 / 72</output></div>
+  <div class="flex spread cap"><label class="micro" for="phrase">Words &amp; subtitles</label><button id="undo" class="vb-quiet" hidden>Undo</button><button class="vb-quiet" id="erase">Clear</button></div>
+  <textarea id="phrase" rows="2" maxlength="30000" placeholder="Paste lyrics or type a line…" autocapitalize="sentences" spellcheck="false" autocorrect="off" aria-describedby="limit">JUICE J</textarea>
+  <div class="flex spread help"><span id="limit">New line = new cue</span><output id="count">7 / 30,000</output></div>
+  <div class="flex spread cc-actions">
+   <label><input id="cc-show" type="checkbox"> Show subtitles</label>
+   <button class="vb-quiet accent" id="cc-load">Import lyrics</button>
+   <input id="cc-file" type="file" accept=".srt,.vtt,.txt,text/plain,text/vtt,application/x-subrip" hidden>
+  </div>
   <div class="takeactions"><button id="record" aria-pressed="false"><svg><use href="#i-mic"/></svg><span>Record</span></button><button id="import"><svg><use href="#i-upload"/></svg>Import audio</button><input type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac" id="file" hidden></div>
   <div class="flex spread optionsline"><label><input id="dictate" type="checkbox">Use spoken words</label><button id="clear-audio" class="vb-quiet">Clear audio</button></div>
   <p id="privacy" class="help" hidden>Dictation may send voice to your browser’s speech service. Leave it off for local capture.</p>
-  <p id="status" role="status">Record up to 20 seconds. Use Music for a full track.</p>
+  <p id="status" role="status">Record or import up to 10 min. Paste lyrics or load a TXT, SRT or VTT file.</p>
   <div class="flex spread cap style-heading"><label for="font-choice" class="micro">Lettering</label><button class="vb-quiet accent" id="browse">All styles <svg><use href="#i-next"/></svg></button></div>
   <div id="font-strip" class="fonttiles"></div>
   <div class="fontline">
@@ -104,6 +127,8 @@
    </select>
    <label class="inkcontrol" hidden>Ink<input type="color" id="ink" value="#ff992a"></label>
   </div>
+  <div class="backlayer" id="layer-controls" hidden><label for="music-layer">Music layer</label>
+   <select id="music-layer"><option value="off">Off</option><option value="ring">Note circle</option><option value="helix">Double helix</option><option value="sky">Constellation</option></select></div>
   <p id="coverage" hidden class="help"></p>
   <div class="sliderline" id="joining"><label for="lock">Interlock</label><input id="lock" type="range" min="0" max="100" value="82"><output id="locknum">82%</output></div>
   <div class="sliderline"><label for="amount">Voice</label><input id="amount" type="range" min="0" max="130" value="70"><output id="amountnum">70%</output></div>
@@ -146,16 +171,19 @@
      <button data-music="weave" aria-pressed="false">Weave</button>
      <button data-music="song" aria-pressed="false">Title</button>
     </div>
-    <input type="text" id="mu-title" placeholder="Add a title" maxlength="72" aria-label="Track lettering" hidden>
+    <textarea rows="3" maxlength="30000" id="mu-title" placeholder="Title or lyrics, one line per cue" aria-label="Track lettering or lyrics" hidden></textarea>
     <label for="mu-font" class="micro">Lettering</label>
     <select id="mu-font"></select>
+    <label for="mu-motion" class="micro">Animation</label>
+    <select id="mu-motion"><option value="ring">Note circle</option><option value="helix">Double helix</option><option value="sky">Constellation</option></select>
     <p id="mu-hint" class="help"></p>
    </div>
    <div class="mu-group">
     <div class="flex spread"><span class="micro">Playhead</span><output id="mu-note"></output></div>
     <button id="mu-play" class="mu-play"><svg><use href="#i-play"/></svg><span>Play music</span></button>
-    <button id="mu-studio">Use this passage in Studio <svg><use href="#i-next"/></svg></button>
-    <p class="help">Transfer the note letters and up to 12 seconds of sound. In Title mode, transfer your words instead. Undo in Studio restores the previous take.</p>
+    <button id="mu-clip"><svg><use href="#i-send"/></svg>Save / share clip</button>
+    <div class="mu-transfers"><button id="mu-studio">Full track to Studio</button><button id="mu-passage">12s to Studio</button></div>
+    <p class="help">Send the whole song or a passage to Studio for word timing and subtitles. Undo restores the last take.</p>
    </div>
   </div>
  </section>
@@ -336,12 +364,14 @@
 </div>
 </section>
 </div>
-<footer><span>JUICE FONTS <span class="sep">/</span> VOICE BRUSH 2</span><button class="vb-quiet" id="demo">Load demo</button><a href="classic.html" id="classic">Classic composer ↗</a></footer>
+<footer><span>JUICE FONTS <span class="sep">/</span> VOICE BRUSH 3</span><button class="vb-quiet" id="demo">Load demo</button><a href="classic.html" id="classic">Classic composer ↗</a></footer>
 </main>
 <dialog id="library"><div class="flex spread"><h2>Lettering styles</h2><button class="vb-quiet" data-close>Close</button></div><div id="stylegrid"></div></dialog>
 <dialog id="saveart"><div class="flex spread"><h2>Save artwork</h2><button data-close class="vb-quiet">Close</button></div><img id="proof" alt="Finished artwork"><label class="flex"><input type="checkbox" id="transparent">Transparent background</label><p id="save-note" class="help"></p><div class="flex saveactions"><a id="png" class="vb-cta" hidden>Save PNG</a><a id="svg">Save SVG</a></div></dialog>
 <dialog id="tools"><div class="flex spread"><h2>Tools &amp; help</h2><button data-close class="vb-quiet">Close</button></div>
 <p><b>Studio</b> · Choose a style and press play. Type your words or enable spoken words before recording. To dictate into existing text, select what to replace. A second take replaces the audio. Undo restores the previous take.</p>
+<p><b>Lyrics</b> · Load audio, then paste words with a new line for each cue. Long lines split automatically. Plain text gets estimated timing. Import SRT or VTT to keep exact times. Show subtitles adds the original words to playback and video. This also preserves characters your font skips.</p>
+<p><b>Animation</b> · Trace writes the strokes. The other styles move the lettering throughout each line. Music layer adds a second animation behind the words. Choose Off for the lettering alone. Save / share clip exports all or part of the animation with optional sound. Keep the app in the foreground. Save art and Mural use the current line.</p>
 <p><b>Timing</b> · Use the sliders icon by the waveform to trim a lead-in or move a word. Timing and pitch are estimated. Set the first word’s start manually if needed.</p>
 <p><b>Sketches</b> · Save a single letter or a whole join like LOV. Longest matches take priority. Keep alternate versions of each. Export your sketch backup before clearing browser data or changing devices.</p>
 <p><b>Message</b> · Review the recipient version before sharing. Selected ink and backgrounds travel with the design. Only include sound when you want the recipient to hear it.</p>

@@ -1,5 +1,5 @@
-// The same score, brushes and playback cursor serve the stage and PNG export.
-const MusicArt=(()=>{
+// The same score, brushes and playback cursor serve the stage, stills and film.
+const MusicArt=(function musicFactory(){
 'use strict'
 const createCanvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})
 const loadImage=src=>new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(Error('A letter could not load. Try Slipstream.'));im.src=src})
@@ -22,12 +22,12 @@ async function face(style,label){
   if(handStyle)await Hand.prepare(style,word,0,entries)
   const svg=handStyle?Hand.draw(style,word,0,'art',true,[],entries,style==='chisel'?'#ffb674':'#ebfff4'):Lettering.draw(style,word,.82,0,'art',true,[])
   let img=await loadImage('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg))
-  const factor=key==='title'?1:Math.min(1,620/Math.max(img.width,img.height))
+  const factor=Math.min(1,(key==='title'?1440:620)/Math.max(img.width,img.height))
   let c=createCanvas(Math.ceil(img.width*factor),Math.ceil(img.height*factor))
   c.getContext('2d').drawImage(img,0,0,c.width,c.height)
   tiles[key]=c
  }
- if(style!=='loop')for(let ch of 'ABCDEFG')await tile(ch,ch)
+ if(!label&&style!=='loop')for(let ch of 'ABCDEFG')await tile(ch,ch)
  if(style==='loop'&&/^[A-Z]{1,3} [A-Z]{4,6} [A-Z]{2,7} [A-Z]{4,6}$/.test(label))tiles.words=label.split(' ')
  else if(label)await tile('title',label)
  return tiles
@@ -90,7 +90,9 @@ function pen(ch,i,x,y,w,h,color,ang=0){
  let im=hand[ch+(i%4)][color];g.save();g.translate(x,y);if(ang)g.rotate(ang);g.drawImage(im,-w/2,-h/2,w,h);g.restore()
 }
 const stars=Array.from({length:154},()=>[TAU*ran(),ran(),ran(),ran()*TAU])
-function field(){
+const fieldSeed=seed
+function field(showRing=true){
+ seed=fieldSeed
  g.fillStyle='#02070d';g.fillRect(-602,-602,1204,1204)
  wash(-70,-90,766,'#094754',.72);wash(30,95,580,'#093d48',.63)
  wash(230,200,510,'#15333b',.46);wash(-240,-200,490,'#13706d',.28)
@@ -105,6 +107,7 @@ function field(){
   dot(x,y,rr,i%5===0?sun:i%2?'#a4d7d8':'#459699')
  }
  g.globalAlpha=1
+ if(!showRing)return
  // The outer rim is an imprint of the detected passages, sampled once.
  for(let j=0;j<count;j++){
   let b=D.ticks[j],a=TAU*j/count
@@ -133,7 +136,7 @@ function stamp(i,col){
  if(sharp)pen('#',1,x+w*.5+4,-521,9.6,11.8,col)
  g.restore()
 }
-let bg,rim
+let bg,rim,skyField
 function build(){
  bg=layer(field)
  rim=layer(()=>{for(let i=0;i<count;i++)stamp(i,D.ticks[i].tone?2: (D.ticks[i].m>=69?1:0))})
@@ -475,12 +478,205 @@ function image(pic,w,h,f=1){
  const sc=min(w/pic.width,h/pic.height)
  fade(f,()=>g.drawImage(pic,-pic.width*sc/2,-pic.height*sc/2,pic.width*sc,pic.height*sc))
 }
-function frame(t,mode,poster=false){
+// Each alternate arrangement shares the same clock and pitch votes as the ring.
+// Draw the notes upright even where the painted strand crosses behind them.
+function mark(j,x,y,size,angle,t,opacity=1){
+ const b=D.ticks[j],ch=b.note[0],sharp=b.note.length>1
+ const set=solo[ch+j%4],box=set.box,w=box[1]-box[0]+21,h=box[3]-box[2]+21
+ const width=cl(w/h,.52,1)*size
+ fade(opacity,()=>{
+  g.translate(x,y);g.rotate(angle)
+  if(tiles[ch])image(tiles[ch],size,size)
+  else row(set,j%2,0,width,1,t,chan(t),0,true)
+  if(sharp)pen('#',1,width*.43,-size*.31,size*.16,size*.19,2)
+ })
+}
+function label(t,A,k,span=1){
+ if(!tiles.title&&!tiles.words)return
+ wash(0,0,505,night,.96)
+ g.save()
+ g.scale(span,span)
+ if(tiles.words)title(t,A,k,1,1,1,1)
+ else{
+  g.rotate(.024*sin(t*.69)+.016*(A[4]-.3))
+  const weight=.89+.075*A[0]+.018*k+.01*A[1]
+  g.scale(weight,weight)
+  image(tiles.title,795,592)
+ }
+ g.restore()
+}
+// Moving pairs of frequency ribbons. The depth parameter sets the size of
+// the crossing marks, so the forward strand appears to pass over the other.
+function helix(t,i,A,dt,k,mode,poster){
+ const [level,bass,mid,high,attack,pitch,confidence]=A
+ const weave=mode==='weave',song=mode==='song'
+ const phase=-t*.74+.09*sin(t*1.3),roll=-.48+.085*sin(t*.34)
+ const spectrum=D.spectrum[cl(Math.round(t*25),0,D.channels.length-1)]
+ const body=248+49*level+11*k
+ function node(u,side,offset=0){
+  const b=(u+1)*15.499,a=floor(cl(b,0,30)),band=mix(spectrum[a],spectrum[a+1],smooth(b-a))
+  const theta=phase+u*5.4+.12*sin(u*7-.7*t)+side*PI+offset*.038
+  const depth=cos(theta),size=1+.11*depth
+  const y=(body+24*band+offset*(4+3*band))*sin(theta)
+  return [u*750+depth*44,y*size+26*sin(u*3+t*.51),depth]
+ }
+ g.save();g.rotate(roll)
+ for(let j=0;j<stars.length;j++){
+  const [a,d,s,h]=stars[j],x=((a/TAU*1800+t*13*(1+s))%1800)-900,y=1400*(d-.5)+35*sin(h+t*.28)
+  const w=s**4*(1.2+.4*sin(t*1.2+h)+.85*high)
+  if(w>.87)star(x,y,5.8*w,.7,j%2)
+  else dot(x,y,.6+1.2*w,j%2?'#ffe9ae9f':'#bfffffac')
+ }
+ // Rungs and thin bars of light sit behind both bands.
+ for(let j=0;j<50;j++){
+  const u=2*((j+t*.72)%50)/50-1
+  const a=node(u,0),b=node(u,1)
+  const bright=.35+.58*mid
+  fade(bright,()=>{
+   line(path([a,b]),j%3?.68:1.36,j%3?'#79e7e685':'#ffbd65a3')
+   const span=cl(.5+.47*sin(t*1.5+u*6))
+   const x=mix(a[0],b[0],span),y=mix(a[1],b[1],span)
+   dot(x,y,1.5+2.1*attack,j%3?ice:cream)
+   if(j%5===0)star(x,y,8+10*k,.76,j%2)
+  })
+ }
+ for(let face of [0,1]){
+  const c=face?swatches[0]:swatches[1],color=face?sun:teal
+  for(let j=0;j<12;j++){
+   const u=(j+.5)/6-1,x=node(u,face)
+   wash(x[0],x[1],200,color,.07+.06*level)
+  }
+  for(let f=-6;f<=6;f++){
+   let p=new Path2D()
+   for(let l=0;l<=144;l++){
+    const [x,y]=node(l/72-1,face,f)
+    if(l)p.lineTo(x,y);else p.moveTo(x,y)
+   }
+   if(f===0){
+    line(p,18,night);line(p,14,c[2]);line(p,11,c[5]);line(p,6.7,c[3]);line(p,1.8,c[1],-.9,-3.3)
+   }else{
+    fade(.72-.054*abs(f),()=>line(p,f%3?.92:1.66,f===-5?cream:c[1]))
+   }
+  }
+  for(let j=0;j<35;j++){
+   const u=2*((j+t*.8)/35%1)-1,p=node(u,face,j%3===1?2:-2)
+   const w=18+p[2]*5+5*bass
+   const idx=(max(0,i)+j)%count,letter=D.ticks[idx]
+   pen(letter.note[0],idx,p[0],p[1],w*.8,w,face?1:0,-roll-.15)
+   if(j%4===0)star(p[0]-w*.7,p[1]-w*.38,10+6*p[2]+12*k,1,face)
+  }
+ }
+ g.restore()
+ if(song){label(t,A,k,1.14);return}
+ if(i<0)return
+ wash(0,0,445,night,.92)
+ if(!weave){singing(t,i,D.ticks[i],dt,A,k);return}
+ // Successive marks cross the fold from near right to far left.
+ for(let j=min(6,i);j>=0;j--){
+  const at=i-j,s=j+.5*dt
+  const x=455-130*s,y=72*sin(.83*s-.55*t)+.42*(-x)
+  const depth=smooth(1-abs(s-3.5)/4)
+  wash(x,y,116,night,.68)
+  mark(at,x,y,122+142*depth+15*D.ticks[at].a,-.26+.25*sin(s+t*.78),t,poster?1:cl((7-s)*3)*cl(s*5))
+ }
+}
+// Place each passage on a phyllotactic spiral. Its semitone and energy
+// displace the star. Neighbour links are computed once for each score.
+let skyMap
+function chart(){
+ const points=D.ticks.map((v,j)=>{
+  const d=sqrt((j+.66)/count),a=j*2.399963+(v.m-69)*.023
+  return {r:211+367*d+35*(v.a-.6),a}
+ })
+ const pairs=new Set(),links=[]
+ for(let j=0;j<count;j++){
+  const p=points[j]
+  const near=points.map(({r,a},h)=>[h,r*r+p.r*p.r-2*r*p.r*cos(a-p.a)]).sort((a,b)=>a[1]-b[1])
+  for(const [h] of near.slice(1,4)){
+   const key=Math.min(j,h)*count+Math.max(j,h)
+   if(!pairs.has(key)){pairs.add(key);links.push([j,h])}
+  }
+ }
+ return {points,links}
+}
+function sky(t,i,A,dt,k,mode,poster){
+ const [level,bass,mid,high,attack,pitch,confidence]=A
+ if(!skyMap)skyMap=chart()
+ const {points,links}=skyMap
+ const places=points.map(({r,a},j)=>{
+  const wave=chan(t-(j%9)/17)
+  return polar(r+16*sin(.7*t+3*j)+8*wave[1],a+t*.046+.018*sin(.63*t+j*1.2)+.013*wave[4])
+ })
+ for(let j=0;j<stars.length;j++){
+  let [a,d,s,h]=stars[j],r=100+661*sqrt(d)+25*cos(.4*t+h)
+  const [x,y]=polar(r,a+t*(.032+.016*s))
+  const w=s**4*(1.12+.54*sin(t*1.4+h)+.69*high)
+  if(w>.6)star(x,y,7.6*w,.74,j%4)
+  else dot(x,y,.68+2.56*w,j%4?'#ffe9aeaf':'#bfffffcc')
+ }
+ // Off-axis trails track the shape of the spectrum.
+ const spec=D.spectrum[cl(Math.round(t*25),0,D.channels.length-1)]
+ for(let j=0;j<5;j++){
+  const p=new Path2D()
+  for(let l=0;l<=192;l++){
+   const w=lerps[l],e=mix(spec[w[1]],spec[w[1]+1],w[2]),theta=w[0]+.088*t+PI*.4*j
+   const r=420+74*sin(3*w[0]+j*1.28-t*.38)+49*e+19*level
+   const [x,y]=polar(r,theta)
+   if(l)p.lineTo(x,y);else p.moveTo(x,y)
+  }
+  line(p,j%2?1.5:1,j%2?'#48e9ed9c':'#fbc96f79')
+ }
+ for(let [a,b] of links){
+  const u=places[a],v=places[b],warm=D.ticks[a].m>=69,hot=i===a||i===b
+  const lit=poster||max(a,b)<=i
+  const edge=path([u,v])
+  line(edge,hot?2.7:lit?1.2:.82,hot?cream:lit?(warm?'#ffe6adbe':'#95ebe9b3'):'#53a6bea0')
+  if(hot)line(seg(edge,cl(dt),cl(dt-.47)),4.5,warm?sun:ice)
+  if(lit){
+   const f=(t*(.24+.15*high)+a*.45)%1
+   dot(mix(u[0],v[0],f),mix(u[1],v[1],f),1.2+1.5*k,warm?sunlight:ice)
+  }
+ }
+ for(let j=0;j<count;j++){
+  const [x,y]=places[j],tick=D.ticks[j],lit=poster||j<=i,hit=j===i
+  const hot=tick.m>=69,col=hot?sun:ice
+  const r=(count<25?33:23)+tick.a*9+(hit?12*k:0)
+  if(lit||hit)wash(x,y,hit?125:83,col,hit?.72:.22)
+  dot(x,y,r*.78,night)
+  fade(lit?1:.43,()=>pen(tick.note[0],j,x,y,r*.85,r,hot?1:0))
+  if(tick.note.length>1)pen('#',j,x+r*.47,y-r*.42,r*.34,r*.43,2)
+  star(x-r*.45,y-r*.53,hit?22+34*k:lit?11+14*attack:6,.88,hot)
+ }
+ if(mode==='song'){label(t,A,k,1.08);return}
+ if(i<0)return
+ wash(0,0,354,night,.96)
+ if(mode!=='weave'){singing(t,i,D.ticks[i],dt,A,k);return}
+ // A second, hand-drawn constellation comprises the most recent seven notes.
+ const steps=min(6,i)
+ for(let j=steps;j>=0;j--){
+  const at=i-j
+  let [x,y]=j?polar(292+22*cos(t*.65+at),at*TAU/6+t*.076):[0,0]
+  if(j)line(path([[0,0],[x,y]]),1.65,'#fcdfabb5')
+  wash(x,y,154,night,.92)
+  mark(at,x,y,j?152+26*D.ticks[at].a:306+38*level+.8*k,.09*sin(t+at),t,poster?1:j===6?1-ease(dt,1.74,2):j?1:.35+.65*ease(dt,0,.3))
+ }
+}
+
+function frame(t,mode,poster=false,motion='ring'){
  const i=indexAt(D,t),b=D.ticks[max(0,i)],start=b.time,end=D.ticks[i+1]?.time??D.duration
  const span=max(.04,end-start),dt=max(0,t-start)*2/span
  const A=chan(t),[vol,lo,mi,hi,at,p,conf,e]=A
  const k=poster?.86:(i<0?0:ease(t-start,-.014,.064)*dec(max(0,t-start-.065),4.7))
- setup(output);draw(bg)
+ setup(output)
+ if(motion==='helix'||motion==='sky'){
+  if(!skyField)skyField=layer(()=>field(false))
+  draw(skyField)
+  if(motion==='helix')helix(t,i,A,dt,k,mode,poster)
+  else sky(t,i,A,dt,k,mode,poster)
+  return
+ }
+ if(!bg)build()
+ draw(bg)
  wash(...polar(330,TAU*i/count),237,'#ff8726',.035+.13*k)
  wash(0,0,488,'#0a797c',.04+.24*vol)
  halo(t,A,k)
@@ -508,13 +704,17 @@ function frame(t,mode,poster=false){
  }
  ring(t,i,dt,k,poster)
 }
-build()
-return {frame,setFace:x=>{tiles=x;if(tiles.words)titles=[makeWord(x.words[1],0),makeWord(x.words[3],1)]},release(){for(let c of [bg,rim])c.width=c.height=1}}
+return {frame,setFace:x=>{if(x===tiles)return;tiles=x;if(tiles.words)titles=[makeWord(x.words[1],0),makeWord(x.words[3],1)]},release(){for(let c of [bg,rim,skyField])if(c)c.width=c.height=1}}
 }
 function indexAt(d,t){
  let i=-1
  while(i+1<d.ticks.length&&d.ticks[i+1].time<=t)i++
  return i
 }
-return {init(){return ready||(ready=hands().catch(e=>{ready=null;throw e}))},face,create,indexAt}
+// Only the baked-in note glyphs are needed for the optional score in a card.
+function serialize(){
+ const glyphs=Object.fromEntries(Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ#',ch=>[ch,FONT_JUICE_CAPTURE03.glyphs[ch].slice(0,4)]))
+ return (Ink.serialize()+';\nconst FONT_JUICE_CAPTURE03='+JSON.stringify({glyphs})+';\nconst MusicArt=('+musicFactory.toString()+')();').replace(/<\/script/gi,'<\\/script')
+}
+return {serialize,init(){return ready||(ready=hands().catch(e=>{ready=null;throw e}))},face,create,indexAt}
 })()

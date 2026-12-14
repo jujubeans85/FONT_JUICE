@@ -1,9 +1,20 @@
 const BrushSound=(()=>{
+ const maxSeconds=600;
  const limit=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
  const mean=a=>a.reduce((s,x)=>s+x,0)/Math.max(1,a.length);
  const q=(xs,p)=>xs.length?[...xs].sort((a,b)=>a-b)[Math.round(p*(xs.length-1))]:0;
+ // Both waveform events and pitch frames are sorted. A cue near the end
+ // of a long recording should not need to scan the whole song.
+ function lower(items,time){
+  let a=0,b=items.length;
+  while(a<b){
+   const i=(a+b)>>>1,x=items[i];
+   if((typeof x==='number'?x:x.at)<time)a=i+1;else b=i;
+  }
+  return a;
+ }
  // A small PCM reader lets the built-in example work without starting the audio system.
- function readPCM(bytes){
+ function readPCM(bytes,maxRate=Infinity){
   const d=new DataView(bytes), str=(at)=>String.fromCharCode(...new Uint8Array(bytes,at,4));
   if(d.byteLength<44||str(0)!=='RIFF'||str(8)!=='WAVE')return null;
   let rate=0,channels=0;
@@ -17,9 +28,17 @@ const BrushSound=(()=>{
     if(channels<1||channels>8||rate<4000||rate>192000)return null;
    }
    if(tag==='data'&&rate){
-    const length=Math.floor(n/2/channels),pcm=new Float32Array(Math.min(length,20*rate));
-    for(let j=0;j<pcm.length;j++)for(let i=0;i<channels;i++)pcm[j]+=d.getInt16(offset+2*(j*channels+i),true)/32768/channels;
-    return {pcm,rate,clipped:length>20*rate};
+    const length=Math.floor(n/2/channels);
+    if(length>maxSeconds*rate)throw RangeError('Choose a track up to 10 minutes.');
+    const target=Math.min(maxRate,rate),pcm=new Float32Array(Math.round(length*target/rate));
+    let a=0;
+    for(let j=0;j<pcm.length;j++){
+     const b=Math.min(length,Math.floor((j+1)*rate/target))*channels;
+     let sum=0;
+     for(let i=a;i<b;i++)sum+=d.getInt16(offset+2*i,true);
+     pcm[j]=sum/32768/(b-a);a=b;
+    }
+    return {pcm,rate:target,clipped:false};
    }
    offset+=n+(n%2);
   }
@@ -60,35 +79,43 @@ const BrushSound=(()=>{
   return 8000/(best+.5*(a-c)/(a+c-2*b||-1));
  }
  function analyse(pcm,rate){
-  const s=downsample(pcm,rate),size=320,hop=96,dt=hop/8000,frames=[];
+  const duration=pcm.length/rate,long=duration>20;
+  const s=downsample(pcm,rate),size=320,hop=long?192:96,dt=hop/8000,frames=[];
   for(let off=0;off+size<=s.length;off+=hop){
    let power=0;
    for(let j=off;j<off+size;j++)power+=s[j]**2;
    const db=10*Math.log10(power/size+1e-12);
    frames.push({off,db,hz:0,at:frames.length*dt+.02});
   }
-  const top=q(frames.map(f=>f.db),.99);
+  const top=q(frames.map(f=>f.db),long ? .999 : .99);
   if(!frames.length||top< -62)throw Error('Too quiet to draw. Move closer to the mic and try again.');
   const floor=q(frames.map(f=>f.db),.09);
   const gate=Math.max(top-34,Math.min(top-18,floor+8));
   const active=[];
+  // Keep transient timing at 24 ms for songs but bound the substantially
+  // costlier pitch estimation work. Short voice takes retain the original grid.
+  const stride=Math.max(1,Math.ceil(frames.length/3200));
+  let measured=-stride,hz=0;
   for(let i=0;i<frames.length;i++){
    const f=frames[i];
    if(f.db<gate)continue;
-   f.index=i;f.hz=pitch(s,f.off,size);
+   if(i-measured>=stride||active.at(-1)?.index!==i-1){
+    hz=pitch(s,f.off,size);measured=i;
+   }
+   f.index=i;f.hz=hz;
    active.push(f);
   }
   if(active.length<9)throw Error('Try a longer take with a clear sound.');
   const hi=q(active.map(f=>f.db),.91),lo=q(active.map(f=>f.db),.13);
   const hzList=active.filter(f=>f.hz>0).map(f=>f.hz),mid=q(hzList,.5),anchor=Math.sqrt(q(hzList,.15)*q(hzList,.85));
-  const pauses=[],peaks=[];
+  const pauses=[],peaks=[],radius=long?2:4,history=long?6:11;
   let last=-100;
   active.forEach((f,i)=>{
    const prev=active[i-1];
    const gap=prev?(f.index-prev.index-1)*dt:0;
    if(gap>=.12)pauses.push({where:i/active.length,duration:gap,at:f.at-gap/2});
-   const near=frames.slice(Math.max(0,f.index-4),f.index+5);
-   const earlier=frames.slice(Math.max(0,f.index-11),Math.max(0,f.index-3));
+   const near=frames.slice(Math.max(0,f.index-radius),f.index+radius+1);
+   const earlier=frames.slice(Math.max(0,f.index-history),Math.max(0,f.index-radius+1));
    const rise=f.db-(earlier.length?mean(earlier.map(g=>g.db)):gate);
    f.level=limit((f.db-(hi+lo)/2)/Math.max(7,(hi-lo)/2)+limit((hi+21)/25,-.42,.32),-1,1);
    f.emphasis=limit(.58*limit((f.db-hi+14)/14)+.42*limit(rise/16));
@@ -101,7 +128,33 @@ const BrushSound=(()=>{
    const group=frames.slice(a,b);
    return {v:limit((Math.max(...group.map(f=>f.db))-gate+3)/Math.max(8,top-gate+3)),p:q(group.filter(f=>f.hz>0).map(f=>f.hz),.5)};
   });
-  return {active,peaks,pauses,mid,hi,gate,dt,meter,anchor,duration:pcm.length/rate};
+  return {active,peaks,pauses,mid,hi,gate,dt,meter,anchor,duration};
+ }
+ // Slice by timeline, not by active-frame count. Preserve song-wide pitch
+ // and loudness references so quiet words remain quieter across cue changes.
+ function section(data,start=0,end=data.duration){
+  const a=limit(start,0,data.duration),b=limit(end,a,data.duration),duration=b-a;
+  if(!(duration>0))throw RangeError('Give the caption a positive duration.');
+  if(!a&&b===data.duration)return data;
+  const {mid,hi,gate,dt,anchor}=data,pauses=[];
+  const active=data.active.slice(lower(data.active,a),lower(data.active,b)).map(f=>({
+   ...f,at:f.at-a,index:Math.round((f.at-a)/dt),off:Math.round((f.at-a)*8000)
+  }));
+  const peaks=data.peaks.slice(lower(data.peaks,a),lower(data.peaks,b)).map(t=>t-a);
+  // A caption may land entirely in a rest. Give it a neutral schedule
+  // instead of stealing a neighbouring note or producing NaN transforms.
+  if(!active.length){
+   const count=Math.max(2,Math.ceil(duration/.09));
+   for(let i=0;i<count;i++){
+    const at=duration*i/count;
+    active.push({at,index:Math.round(at/dt),off:Math.round(at*8000),db:-120,hz:0,level:0,emphasis:0});
+   }
+  }else for(let i=1;i<active.length;i++){
+   const f=active[i],gap=(f.index-active[i-1].index-1)*dt;
+   if(gap>=.12)pauses.push({where:i/active.length,duration:gap,at:f.at-gap/2});
+  }
+  const meter=data.meter.slice(Math.floor(a/data.duration*data.meter.length),Math.ceil(b/data.duration*data.meter.length));
+  return {active,peaks,pauses,mid,hi,gate,dt,meter,anchor,duration};
  }
  // Long, unbroken finishes can take up more than half a delivery. Find
  // short consonant breaks before a sustained note instead of dividing its
@@ -165,8 +218,7 @@ const BrushSound=(()=>{
   if(starts&&starts.length===spaces.length+1){
    segments.length=0;
    starts.forEach((t,j)=>{
-    const at=active.findIndex(f=>f.at>=t);
-    segments.push([j?spaces[j-1]:0,at<0?1:at/active.length]);
+    segments.push([j?spaces[j-1]:0,lower(active,t)/active.length]);
    });
   }
   segments.push([n,1]);segments.sort((a,b)=>a[0]-b[0]);
@@ -178,12 +230,13 @@ const BrushSound=(()=>{
     const a=Math.min(active.length-1,Math.floor(active.length*(start+(i-left)*slice)));
     const b=Math.min(active.length,Math.max(a+1,Math.round(active.length*(start+(i+1-left)*slice))));
     const range=active.slice(a,b),center=range[Math.floor(range.length/2)].at;
-    const nearby=active.filter(f=>Math.abs(f.at-center)<.135&&f.hz);
+    const nearby=active.slice(lower(active,center-.135),lower(active,center+.135)).filter(f=>Math.abs(f.at-center)<.135&&f.hz);
     const freq=q(nearby.map(f=>f.hz).concat(range.filter(f=>f.hz).map(f=>f.hz)),.5);
     const tone=freq&&mid?limit(3.1*Math.log2(freq/anchor)+.18*Math.log2(mid/146),-1,1):0;
     const level=.65*mean(range.map(f=>f.level))+.35*q(range.map(f=>f.level),.82);
     const accent=q(range.map(f=>f.emphasis),.8);
-    const near=peaks.reduce((index,v,j)=>Math.abs(v-center)<Math.abs(peaks[index]-center)?j:index,0);
+    const next=lower(peaks,center);
+    const near=next&&(next===peaks.length||center-peaks[next-1]<=peaks[next]-center)?next-1:next;
     const d1=peaks[near]-peaks[near-1],d2=peaks[near+1]-peaks[near];
     const interval=mean([d1,d2].filter(t=>t>.08&&t<.48))||Math.min(.48,(b-a)*dt*3);
     const rhythm=limit(.55*(interval-.24)/.19+.45*((b-a)*dt-.085)/.112,-1,1);
@@ -195,6 +248,6 @@ const BrushSound=(()=>{
   }
   return mapped;
  }
- return {analyse,project,heldFinish,readPCM,wav};
+ return {analyse,section,project,heldFinish,readPCM,wav,maxSeconds};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=BrushSound;

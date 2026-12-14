@@ -1,5 +1,5 @@
 /* All strokes are drawn in a common 90-unit cap height. A slash starts a new pen pass. */
-const Ink = (() => {
+const Ink = (function inkFactory(){
 const styles = [
   {id:'blast',label:'Crossfire', note:'An arm cuts diagonally through the next letter and comes out as an arrow.'},
   {id:'loop',label:'Slipstream', note:'Hook the last curve through the next bowl. Break the light where the strip goes under.'},
@@ -527,6 +527,6 @@ function piece(k,word,t=.82,seed=0,view='art',transparent=false,voice=[]){
  const inner=highlight?marks.join(''):flat.join('')+layers.join('')+construction.join('')+burrs.join('');
  return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="'+box.map(fmt).join(' ')+'" width="1800" height="'+Math.round(1800*hh/width)+'" role="img" aria-label="'+title+'"><title>'+title+'</title><defs>'+defs+'</defs>'+base+inner+'</svg>';
 }
-return {piece,composition,strokes,styles};
+return {piece,composition,strokes,styles,serialize:()=> 'const Ink=('+inkFactory.toString()+')();'};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Ink;

@@ -3,40 +3,87 @@ const Music=(()=>{
  'use strict';
  const $=id=>document.getElementById('mu-'+id);
  const audio=$('audio'),canvas=$('art'),style=$('font'),title=$('title');
+ const motion=$('motion');
  const modes=Array.from(document.querySelectorAll('[data-music]'));
  let api,current,engine,url='',mode='notes',active=false,first=true,loading=false,saving=false;
- let loadID=0,faceID=0,tiles,raf=0,last=-1,changing=false,typing=0;
+ let loadID=0,faceID=0,score,waiting,raf=0,last=-1,changing=false,typing=0,manual=false;
  const time=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
  const tick=()=>Math.max(0,MusicArt.indexAt(current.data,audio.currentTime));
  const pause=()=>{audio.pause();cancelAnimationFrame(raf)};
  const canSave=()=>!!current&&!loading&&!saving&&!changing;
- const clean=text=>text.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9 '.,!?-]/g,' ').replace(/\s+/g,' ').trim().slice(0,72);
+ const clean=text=>text.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[‘’]/g,"'").replace(/[–—]/g,'-').toUpperCase().replace(/[^A-Z0-9 '.,!?-]/g,' ').replace(/\s+/g,' ').trim();
  function msg(value){
   $('status').textContent=value;
   if(!current)$('wait').textContent=value;
  }
  function state(){
   const invalid=!current||loading;
-  for(const key of ['prev','next','play','studio','expand'])$(key).disabled=invalid;
-  $('studio').disabled=invalid||changing;
+  for(const key of ['prev','next','play','expand'])$(key).disabled=invalid;
+  for(const key of ['studio','passage','clip'])$(key).disabled=!canSave();
   for(let b of modes){b.disabled=invalid;b.setAttribute('aria-pressed',String(mode===b.dataset.music))}
-  style.disabled=title.disabled=invalid;
+  style.disabled=title.disabled=motion.disabled=invalid;
   $('demo').disabled=loading;
   title.hidden=mode!=='song';
-  $('hint').textContent=(mode==='song'?'Edit the title above. ':mode==='weave'?'The last seven notes overlap as you play. ':'Each mark follows the strongest pitch in a passage. ')+(style.value==='mine'?'Missing sketches use Orange chisel.':mode==='notes'?'Tap the picture to play or pause.':'');
+  const info=mode==='song'?title.value.length.toLocaleString('en-AU')+' / 30,000 characters. '+
+   (score?.cues?.length>1?score.cues.length+' timed lines. Adjust timing in Studio. ':'Paste lyrics above, one line per cue. '):
+   mode==='weave'?'The last seven notes overlap as you play. ':'Each mark follows the strongest pitch in a passage. ';
+  $('hint').textContent=info+(style.value==='mine'?'Missing sketches use Orange chisel.':mode==='notes'?'Tap the picture to play or pause.':'');
   api.musicReady();
  }
+ // A cue is rasterised once, then shared by the stage and both exports.
+ // Keep only a few tiles on an iPad, even for a full set of lyrics.
+ function makeScore(kind,font,text,duration){
+  const cues=kind==='song'?Captions.score(text,duration):[];
+  const buffer=new Map();
+  const index=t=>cues.length?Math.max(0,Captions.at(cues,t)):0;
+  function get(j){
+   const word=kind==='song'?clean(cues[j]?.text||''):'';
+   if(!buffer.has(word)){
+    const entry={};
+    entry.ready=(kind==='song'&&!word?Promise.resolve({}):MusicArt.face(font,word)).then(value=>entry.tiles=value);
+    buffer.set(word,entry);
+    if(buffer.size>4){
+     const key=buffer.keys().next().value,old=buffer.get(key);
+     buffer.delete(key);
+     // Let WebKit reclaim a long lyric sheet promptly, even with slow GC.
+     old.ready.then(x=>{if(x.title)x.title.width=x.title.height=1}).catch(()=>{});
+    }
+   }else{
+    const recent=buffer.get(word);buffer.delete(word);buffer.set(word,recent);
+   }
+   return buffer.get(word);
+  }
+  function read(t){
+   const i=index(t),entry=get(i);
+   if(entry.tiles&&i+1<cues.length)get(i+1).ready.catch(()=>{});
+   return entry;
+  }
+  return {read,cues,kind};
+ }
+ function stageTime(){
+  const d=current.data;
+  if(!first)return audio.currentTime;
+  if(mode==='song'&&score?.cues?.length>1)return 0;
+  const i=Math.floor(.76*(d.ticks.length-1)),b=d.ticks[i];
+  return b.time+.45*((d.ticks[i+1]?.time??d.duration)-b.time);
+ }
  function paint(force=true){
-  if(!engine||!active)return;
+  if(!engine||!active||!score||loading||changing)return;
   const t=audio.currentTime,d=current.data,f=Math.floor(t*24);
   if(!force&&last===f)return;
   last=f;
   const index=MusicArt.indexAt(d,t),pos=first?Math.floor(.76*(d.ticks.length-1)):Math.max(0,index);
-  const b=d.ticks[pos],next=d.ticks[pos+1]?.time??d.duration;
-  const at=first?b.time+.45*(next-b.time):t;
-  engine.frame(at,mode,first);
+  const b=d.ticks[pos],at=stageTime(),entry=score.read(at);
+  if(entry.tiles){
+   engine.setFace(entry.tiles);
+   engine.frame(at,mode,first,motion.value);
+  }else if(waiting!==entry){
+   waiting=entry;
+   entry.ready.then(()=>{if(waiting===entry){waiting=null;paint()}})
+    .catch(()=>{if(waiting===entry)msg('This line could not load. Try a different lettering style.')});
+  }
   $('count').textContent=first?d.ticks.length+' marks · '+time(Math.round(d.duration)):(index+1)+' / '+d.ticks.length+' · '+time(t);
-  $('note').textContent=first?'Full circle':(index<0?'…':b.note.replace('#','♯'));
+  $('note').textContent=first?(motion.value==='ring'?'Full circle':'Full score'):(index<0?'…':b.note.replace('#','♯'));
   $('prev').disabled=loading||first||index<1;
   $('next').disabled=loading||(!first&&index>=d.ticks.length-1);
  }
@@ -67,41 +114,23 @@ const Music=(()=>{
   first=false;cancelAnimationFrame(raf);paint();animate();
  }
  function heading(){
-  return clean(title.value)||'MUSIC';
+  return title.value.trim()||'MUSIC';
  }
  async function lettering(){
   if(!current||loading)return;
   const key=++faceID;
   changing=true;state();
   try{
-   const atlas=await MusicArt.face(style.value,mode==='song'?heading():'');
+   const next=makeScore(mode,style.value,heading(),current.data.duration);
+   await next.read(first?0:audio.currentTime).ready;
    if(key!==faceID)return;
-   tiles=atlas;engine.setFace(tiles);paint();
+   score=next;waiting=null;
   }catch(e){
    if(key===faceID){
-    style.value='loop';mode='notes';tiles={};engine.setFace(tiles);
-    paint();msg('This lettering could not load. Using Slipstream.');
+    style.value='loop';mode='notes';score=makeScore(mode,style.value,'',current.data.duration);
+    msg('This lettering could not load. Using Slipstream.');
    }
-  }finally{if(key===faceID){changing=false;state()}}
- }
- async function decode(file){
-  if(!file.size||file.size>80*1024*1024)throw Error('Choose an audio file up to 80 MB.');
-  const bytes=await file.arrayBuffer();
-  const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
-  const Live=window.AudioContext||window.webkitAudioContext;
-  let ctx;
-  try{
-   ctx=Offline?new Offline(1,1,24000):new Live();
-   const buffer=await new Promise((ok,bad)=>ctx.decodeAudioData(bytes,ok,bad));
-   if(buffer.duration>600.1||buffer.duration<.95)throw new RangeError('Choose a track between 1 second and 10 minutes.');
-   const pcm=new Float32Array(buffer.length);
-   for(let i=0;i<buffer.numberOfChannels;i++){
-    const channel=buffer.getChannelData(i);
-    for(let j=0;j<pcm.length;j++)pcm[j]+=channel[j]/buffer.numberOfChannels;
-   }
-   return {pcm,rate:buffer.sampleRate,blob:file};
-  }catch(e){throw e instanceof RangeError?e:Error('Could not open that recording. Try an MP3, WAV or M4A saved on your device.')}
-  finally{if(ctx?.close)ctx.close().catch(()=>{})}
+  }finally{if(key===faceID){changing=false;state();paint()}}
  }
  async function load(file){
   const id=++loadID;
@@ -109,21 +138,22 @@ const Music=(()=>{
   msg(file?'Reading audio on this device…':'Preparing a short instrumental demo…');
   try{
    await new Promise(ok=>setTimeout(ok,24));
-   const raw=file?await decode(file):musicDemo();
+   const raw=file?await Capture.decode(file):musicDemo();
+   if(raw.pcm.length/raw.rate<.95||raw.pcm.length/raw.rate>600.1)throw Error('Choose a track between 1 second and 10 minutes.');
    if(id!==loadID)return;
    const data=await MusicAnalysis.analyse(raw.pcm,raw.rate,
     n=>{if(id===loadID)msg('Drawing notes · '+Math.floor(n*100)+'%')},()=>id!==loadID);
    if(id!==loadID)return;
    const name=file?file.name.replace(/\.[^.]+$/,'').replaceAll('_',' '):'Afterglow';
-   const word=clean(name)||'MUSIC';
+   const word=manual&&title.value.trim()?title.value:(clean(name)||'MUSIC');
    await MusicArt.init();
-   const face=await MusicArt.face(style.value,mode==='song'?word:'');
+   const next=makeScore(mode,style.value,word,data.duration);
+   await next.read(0).ready;
    if(id!==loadID)return;
    const instance=MusicArt.create(data,canvas);
-   instance.setFace(face);
    if(engine)engine.release();
-   engine=instance;tiles=face;
-   current={data,name,pcm:raw.pcm,rate:raw.rate};
+   engine=instance;score=next;waiting=null;
+   current={data,name,pcm:raw.pcm,rate:raw.rate,blob:raw.blob};
    first=true;last=-1;
    $('name').textContent=name+(file?'':' · Demo');
    title.value=word;
@@ -143,31 +173,50 @@ const Music=(()=>{
   $('expand').setAttribute('aria-pressed',String(on));
   $('expand').setAttribute('aria-label',on?'Exit full view':'Expand music artwork');
  }
- function passage(){
+ function passage(full){
   if(!canSave())return;
   pause();
-  const {data,rate,pcm}=current;
-  const start=Math.min(Math.max(0,audio.currentTime),Math.max(0,data.duration-12));
-  const end=Math.min(data.duration,start+12);
+  const {data,rate,pcm,blob}=current;
+  const start=full?0:Math.min(Math.max(0,audio.currentTime),Math.max(0,data.duration-12));
+  const end=full?data.duration:Math.min(data.duration,start+12);
   const marks=data.ticks.filter((b,i)=>b.time<end&&(data.ticks[i+1]?.time??data.duration)>start);
-  const text=mode==='song'?heading():marks.map(b=>b.note[0]).join('')||data.ticks[tick()].note[0];
-  try{api.musicTake(text,style.value,{rate,pcm:pcm.slice(Math.floor(start*rate),Math.floor(end*rate))})}
+  const text=mode!=='song'?marks.map(b=>b.note[0]).join('')||data.ticks[tick()].note[0]:
+   full?heading():score.cues.filter(c=>c.start<end&&c.end>start).map(c=>c.text).join('\n')||heading();
+  const raw=full?{rate,pcm,blob,music:{data,variant:motion.value}}:{rate,pcm:pcm.slice(Math.floor(start*rate),Math.floor(end*rate))};
+  try{api.musicTake(text,style.value,raw,full,full&&mode!=='song'?marks.map(b=>b.time):undefined)}
   catch(e){msg('Try a louder passage. '+e.message)}
+ }
+ function clip(){
+  if(!canSave())return;
+  pause();
+  const {data,blob,name}=current,track=score,variant=motion.value;
+  Clip.open({
+   duration:data.duration,position:audio.currentTime,name,audio:blob,download:api.download,
+   async create(output){
+    output.width=output.height=960;
+    const image=MusicArt.create(data,output);
+    return {
+     async render(t){
+      const cue=track.read(t);
+      image.setFace(cue.tiles||await cue.ready);
+      image.frame(t,track.kind,false,variant);
+     },
+     release(){image.release()}
+    };
+   }
+  });
  }
  async function save(){
   if(!canSave())return;
   pause();saving=true;state();
   let image,output;
   try{
-   const pos=first?Math.floor(.76*(current.data.ticks.length-1)):tick();
-   const list=current.data.ticks;
-   const mark=list[pos].time;
-   const t=first?mark+.45*((list[pos+1]?.time??current.data.duration)-mark):audio.currentTime;
-   const filename=(heading().slice(0,36).replace(/[^A-Z0-9]+/g,'-')||'Music')+'-'+(first?'cover':Math.round(100*t)) +'.png';
+   const t=stageTime(),track=score,variant=motion.value,cover=first;
+   const filename=(clean(heading()).slice(0,36).replace(/[^A-Z0-9]+/g,'-')||'Music')+'-'+(first?'cover':Math.round(100*t)) +'.png';
    output=document.createElement('canvas');
    output.width=output.height=3000;
    image=MusicArt.create(current.data,output);
-   image.setFace(tiles);image.frame(t,mode,first);
+   image.setFace(await track.read(t).ready);image.frame(t,track.kind,cover,variant);
    const blob=await new Promise((ok,no)=>output.toBlob(file=>file?ok(file):no(Error('PNG unavailable.')),'image/png'));
    api.download(blob,filename);api.notify('PNG ready · 3000 × 3000');
   }catch{
@@ -183,14 +232,17 @@ const Music=(()=>{
   style.innerHTML=document.getElementById('font-choice').innerHTML;
   style.value='loop';
   style.onchange=lettering;
+  motion.onchange=()=>{canvas.setAttribute('aria-label',motion.selectedOptions[0].textContent+' animated letter art');paint()};
   $('import').onclick=()=>$('file').click();
   $('file').onchange=e=>{let f=e.target.files[0];e.target.value='';if(f)load(f)};
   $('demo').onclick=()=>load(null);
   $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
   $('play').onclick=canvas.onclick=play;
-  $('studio').onclick=passage;
+  $('studio').onclick=()=>passage(true);
+  $('passage').onclick=()=>passage(false);
+  $('clip').onclick=clip;
   $('expand').onclick=()=>expand(!document.body.classList.contains('mu-zoom'));
-  title.oninput=()=>{changing=true;state();clearTimeout(typing);typing=setTimeout(lettering,140)};
+  title.oninput=()=>{manual=!!title.value.trim();faceID++;changing=true;state();clearTimeout(typing);typing=setTimeout(lettering,140)};
   for(let button of modes)button.onclick=()=>{mode=button.dataset.music;lettering()};
   audio.onplay=playback;audio.onpause=playback;audio.onended=playback;
   audio.onseeking=audio.onseeked=()=>{if(!loading&&current&&(audio.currentTime>.001||!first)){first=false;paint()}};
@@ -214,5 +266,5 @@ const Music=(()=>{
   else if(!loading)lettering();
  }
  function leave(){active=false;pause();expand(false)}
- return {enter,leave,canSave,save};
+ return {enter,leave,canSave,save,clip};
 })();
